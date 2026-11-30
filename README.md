@@ -120,7 +120,9 @@ What `PRACTICE` changes:
     `KIOSK_FOCUS_LOST` signal to your server, but (unlike the exam) does **not** force the window
     back. Report without enforce (`MainWindow.Window_Deactivated`, `#if PRACTICE`).
 
-Config (`config.practice.json` → rename to `config.json` next to the exe):
+Config — the cloud build already drops a ready `config.json` **inside the practice download**, so
+you just open it and fill one field (locally you'd copy `config.practice.json` → `config.json` next
+to the exe):
 - `aiApiKey` — a **Google Gemini API key**, free from [aistudio.google.com](https://aistudio.google.com)
   (no credit card). Create key → paste it here. It's a shared institution key; anyone with the exe +
   config can read it, so rotate it if it leaks (just make a new one in AI Studio).
@@ -164,8 +166,9 @@ Then on github.com → the repo → **Actions** → the latest run → **Artifac
 - `CHSBPlus-exam` — the exam app (lockdown on, no AI).
 - `CHSBPlus-practice` — the practice app (lockdown off, hidden `[` AI hint).
 
-Every push rebuilds both. Put the practice build's config (fill `aiApiKey` in
-`config.practice.json`, rename to `config.json`) next to `CHSBPlus.exe` on the practice PCs.
+Every push rebuilds both. The `CHSBPlus-practice` artifact already contains `config.json` next to
+`CHSBPlus.exe` — just open it and paste your Gemini key into `aiApiKey` on the practice PCs. (The
+app runs without a key; the `[` hint simply stays off until one is set.)
 
 **WebView2 runtime:** each artifact also contains `MicrosoftEdgeWebView2Setup.exe` (the evergreen
 bootstrapper). On launch, if the WebView2 runtime is missing, the app runs it silently and installs

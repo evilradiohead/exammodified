@@ -553,7 +553,9 @@ public sealed class ApiClient : IDisposable
 				return null;
 			}
 			string mediaType = response.Content.Headers.ContentType?.MediaType ?? "";
-			if (mediaType != "image/jpeg" && mediaType != "image/png" && mediaType != "image/gif" && mediaType != "image/webp")
+			// Faqat AI yordam (Gemini) qo'llab-quvvatlaydigan turlar. Gemini GIF'ni qabul qilmaydi,
+			// shuning uchun uni o'tkazmaymiz (bunday rasm tashlab yuboriladi, matn baribir yuboriladi).
+			if (mediaType != "image/jpeg" && mediaType != "image/png" && mediaType != "image/webp")
 			{
 				return null;
 			}

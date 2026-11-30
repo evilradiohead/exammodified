@@ -64,22 +64,28 @@ public partial class MainWindow : Window, IKioskCommandTarget, IShell, IComponen
 		SplashOrganization.Text = "Ixtisoslashtirilgan ta'lim muassasalari agentligi";
 		SplashPlatform.Text = "Test platformasi";
 		VersionText.Text = "Ixtisoslashtirilgan ta'lim muassasalari agentligi test platformasi  ·  v2.1.1";
+#if PRACTICE
+		// Amaliy rejim: kiosk emas, lekin imtihondek butun ekranni egallaydi. Bu sozlamalarni
+		// oyna HWND yaratilishidan OLDIN (konstruktorda, Show'dan oldin) o'rnatamiz — ShowInTaskbar
+		// yoki WindowStyle ish vaqtida o'zgartirilsa WPF oynani qayta yaratadi (miltillash, holat
+		// yo'qolishi). "Maximized" ishlatilmaydi — ramkasiz oynani WPF noto'g'ri o'lchaydi; o'rniga
+		// ish maydoni (work area) bo'yicha qo'lda joylashtiramiz. Natija: to'liq ekran, lekin
+		// qulflanmagan (Alt-Tab, vazifalar paneli, yopib bo'ladi).
+		base.Topmost = false;
+		base.ShowInTaskbar = true;
+		base.WindowState = WindowState.Normal;
+		base.WindowStartupLocation = WindowStartupLocation.Manual;
+		base.Left = SystemParameters.WorkArea.Left;
+		base.Top = SystemParameters.WorkArea.Top;
+		base.Width = SystemParameters.WorkArea.Width;
+		base.Height = SystemParameters.WorkArea.Height;
+#endif
 	}
 
 	private async void Window_Loaded(object sender, RoutedEventArgs e)
 	{
 #if PRACTICE
-		// Amaliy rejim: imtihondek butun ekranni egallaydi, LEKIN qulflanmaydi.
-		// WindowStyle'ni ish vaqtida o'zgartirmaymiz (bu WindowState'ni Normal'ga qaytaradi) va
-		// "Maximized"dan foydalanmaymiz (ramkasiz oynani WPF noto'g'ri o'lchaydi — sahifa to'liq
-		// ko'rinmaydi). O'rniga ramkasiz oynani ish maydoni (work area) bo'yicha qo'lda joylashtiramiz.
-		base.Topmost = false;        // alt-tab qilsa bo'ladi
-		base.ShowInTaskbar = true;   // vazifalar panelida ko'rinadi
-		base.WindowState = WindowState.Normal;
-		base.Left = SystemParameters.WorkArea.Left;
-		base.Top = SystemParameters.WorkArea.Top;
-		base.Width = SystemParameters.WorkArea.Width;
-		base.Height = SystemParameters.WorkArea.Height;
+		// Amaliy oyna geometriyasi konstruktorda (Show'dan oldin) sozlangan; bu yerda faqat faollashtiramiz.
 		Activate();
 #else
 		EnterKioskMode();

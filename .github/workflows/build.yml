@@ -43,6 +43,11 @@ jobs:
           Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "publish/exam/MicrosoftEdgeWebView2Setup.exe"
           Copy-Item "publish/exam/MicrosoftEdgeWebView2Setup.exe" "publish/practice/MicrosoftEdgeWebView2Setup.exe"
 
+      # Amaliy qurilish yoniga tayyor config.json qo'yamiz — foydalanuvchi faqat aiApiKey'ni to'ldiradi.
+      - name: Bundle practice config.json
+        shell: pwsh
+        run: Copy-Item "config.practice.json" "publish/practice/config.json"
+
       - name: Upload exam exe
         uses: actions/upload-artifact@v4
         with:
