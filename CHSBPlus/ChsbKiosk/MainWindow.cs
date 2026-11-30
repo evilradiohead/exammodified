@@ -79,6 +79,11 @@ public partial class MainWindow : Window, IKioskCommandTarget, IShell, IComponen
 		base.Top = SystemParameters.WorkArea.Top;
 		base.Width = SystemParameters.WorkArea.Width;
 		base.Height = SystemParameters.WorkArea.Height;
+		// MUHIM: "Root" grid XAML'da Left/Top'ga tekislangan (o'z tarkibiga qarab kichik bo'lib qoladi).
+		// Imtihon rejimida EnterKioskMode uni ekran bo'yicha qo'lda o'lchaydi; amaliy rejimda biz uni
+		// oynani to'ldirishga majbur qilamiz, aks holda sahifa burchakda kichik quti bo'lib ko'rinadi.
+		Root.HorizontalAlignment = HorizontalAlignment.Stretch;
+		Root.VerticalAlignment = VerticalAlignment.Stretch;
 #endif
 	}
 
