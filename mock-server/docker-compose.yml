@@ -1,0 +1,7 @@
+services:
+  chsb-mock:
+    build: .
+    container_name: chsb-mock
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

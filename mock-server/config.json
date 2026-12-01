@@ -1,0 +1,8 @@
+{
+  "homeUrl": "http://localhost:8080/",
+  "allowInsecureHttp": true,
+  "cameraPolicy": "never",
+  "autoUpdate": false,
+  "aiApiKey": "PASTE_YOUR_GEMINI_KEY_HERE",
+  "aiModel": "gemini-2.0-flash"
+}
