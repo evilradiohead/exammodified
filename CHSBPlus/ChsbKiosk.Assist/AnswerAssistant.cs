@@ -21,8 +21,7 @@ public sealed class AnswerAssistant : IDisposable
 	// Yuklab olingan rasm: baytlar + media turi (image/png ...).
 	public delegate Task<(byte[] Bytes, string MediaType)?> ImageFetcher(string url, CancellationToken ct);
 
-	// Google Gemini API. Model nomi URL'da beriladi (masalan .../models/gemini-2.0-flash:generateContent).
-	private const string EndpointBase = "https://generativelanguage.googleapis.com/v1beta/models/";
+	private const string Endpoint = "https://openrouter.ai/api/v1/chat/completions";
 
 	private readonly HttpClient _http;
 	private readonly string _apiKey;
@@ -34,8 +33,8 @@ public sealed class AnswerAssistant : IDisposable
 
 	public AnswerAssistant(string apiKey, string model, ImageFetcher? imageFetcher = null)
 	{
-		_apiKey = apiKey ?? throw new ArgumentNullException(nameof(apiKey));
-		_model = string.IsNullOrWhiteSpace(model) ? "gemini-2.0-flash" : model;
+		_apiKey = apiKey?.Trim() ?? throw new ArgumentNullException(nameof(apiKey));
+		_model = string.IsNullOrWhiteSpace(model) ? AnswerFormat.DefaultModel : model.Trim();
 		_imageFetcher = imageFetcher;
 		_http = new HttpClient { Timeout = TimeSpan.FromSeconds(45.0) };
 		_http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -59,7 +58,7 @@ public sealed class AnswerAssistant : IDisposable
 		try
 		{
 			List<(string Label, string MediaType, string Base64)> images = await FetchImagesAsync(question, ct).ConfigureAwait(false);
-			string json = AnswerFormat.BuildRequestJson(AnswerFormat.BuildTextPrompt(question), images);
+			string json = AnswerFormat.BuildRequestJson(_model, AnswerFormat.BuildTextPrompt(question), images);
 			key = await RequestAsync(json, ct).ConfigureAwait(false);
 		}
 		catch (Exception exception)
@@ -112,19 +111,18 @@ public sealed class AnswerAssistant : IDisposable
 
 	private async Task<string?> RequestAsync(string json, CancellationToken ct)
 	{
-		string url = EndpointBase + Uri.EscapeDataString(_model) + ":generateContent";
-		using var request = new HttpRequestMessage(HttpMethod.Post, url);
+		using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
 		// Kalit URL'da emas, sarlavhada — loglarda ko'rinmasligi uchun.
-		request.Headers.TryAddWithoutValidation("x-goog-api-key", _apiKey);
+		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
 		request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
 		using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
-		string payload = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 		if (!response.IsSuccessStatusCode)
 		{
-			ChsbKiosk.Logger.Info($"AI yordam: API {(int)response.StatusCode} javob qaytardi");
+			ChsbKiosk.Logger.Info($"AI yordam: OpenRouter API {(int)response.StatusCode} javob qaytardi");
 			return null;
 		}
+		string payload = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 		return AnswerFormat.ParseAnswerLetter(payload);
 	}
 

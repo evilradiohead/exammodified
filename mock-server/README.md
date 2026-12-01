@@ -41,21 +41,20 @@ replacing the one that shipped in the download. The important lines:
   "homeUrl": "http://localhost:8080/",
   "allowInsecureHttp": true,
   "cameraPolicy": "never",
-  "aiApiKey": "PASTE_YOUR_GEMINI_KEY_HERE",
-  "aiModel": "gemini-2.0-flash"
+  "aiApiKey": "PASTE_YOUR_OPENROUTER_KEY_HERE",
+  "aiModel": "google/gemini-3.1-flash-lite"
 }
 ```
 
-Paste your free Gemini key into `aiApiKey` (get one at
-[aistudio.google.com](https://aistudio.google.com) — no card). The key goes
-**only** in this file, never anywhere else.
+Paste your [OpenRouter key](https://openrouter.ai/keys) into `aiApiKey` in your
+local config. Don't commit the key.
 
 ## 3. Run the dry run
 
 1. Launch the practice `CHSBPlus.exe`.
 2. At the login screen, type **any** username and password (the mock accepts all).
 3. Open the test **"Amaliy sinov (mock)"** → **Testni boshlash**.
-4. On each question press **`[`**. After ~1-2s the correct option turns **bold**:
+4. On each question press **`[`**. When the model replies, its chosen option turns **bold**:
 
    | Question | Correct option that should bold |
    |----------|--------------------------------|
@@ -64,14 +63,13 @@ Paste your free Gemini key into `aiApiKey` (get one at
    | `Quyidagilardan qaysi biri sayyora?` | **C** (Mars) |
 
 If the right option bolds on all three, the whole chain works: app renders
-questions, `[` is wired, Gemini is reachable with your key, and the full-screen
+questions, `[` is wired, OpenRouter is reachable with your key, and the full-screen
 layout is correct. You're ready for the real practice test.
 
 ## If the hint does NOT appear
 
-- **Nothing bolds, app otherwise fine** → almost always the Gemini key. Check
-  `aiApiKey` in the `config.json` that sits next to the exe. Confirm the key
-  works on its own with the one-liner in the main project README (`x-goog-api-key`).
+- **Nothing bolds, app otherwise fine** → check `aiApiKey` and `aiModel` in
+  the `config.json` next to the exe, and check the log for OpenRouter API errors.
 - **App can't reach the server** ("Serverga ulanmoqda..." stuck) → the mock
   isn't running, or Docker didn't publish port 8080. Confirm step 1's browser check.
 - Look at the app log: `%LOCALAPPDATA%\CHSB Plus\logs\kiosk.log` — a line

@@ -29,11 +29,11 @@ public sealed class KioskConfig
 
 #if PRACTICE
 	// Amaliy (practice) qurilishi uchun AI yordam sozlamalari. Rasmiy imtihon qurilishida bu maydonlar yo'q.
-	// aiApiKey — Google Gemini API kaliti (aistudio.google.com'dan BEPUL olinadi; config.json ichida).
+	// aiApiKey — OpenRouter API kaliti (config.json ichida).
 	public string AiApiKey { get; set; } = "";
 
-	// aiModel — bepul "flash" modeli bu "to'g'ri variantni tanlash" vazifasi uchun yetarli.
-	public string AiModel { get; set; } = "gemini-2.0-flash";
+	// aiModel — OpenRouter model ID.
+	public string AiModel { get; set; } = ChsbKiosk.Core.Assist.AnswerFormat.DefaultModel;
 #endif
 
 	public string[] AllowedHosts { get; set; } = new string[1] { "chsb.piima.uz" };
