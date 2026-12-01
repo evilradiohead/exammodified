@@ -17,6 +17,7 @@ public static class AnswerFormat
 		+ "You are given a question and four options labelled A, B, C, D (text may be in Uzbek; images may be attached). "
 		+ "Work out the best answer and reply with ONLY the single capital letter A, B, C or D. No words, no punctuation.";
 
+	public const string DefaultModel = "google/gemini-3.1-flash-lite";
 	public const int MaxTokens = 1024;
 	public const int MaxImages = 8;
 
@@ -26,72 +27,54 @@ public static class AnswerFormat
 		"<img\\b[^>]*?\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']",
 		RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-	private static readonly JsonSerializerOptions Json = new JsonSerializerOptions
-	{
-		PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-	};
-
-	// Google Gemini (generateContent) so'rovi tanasini (matn + rasm bloklari) tuzadi va JSON qaytaradi.
-	// Model URL'da beriladi (bu yerda emas), shuning uchun bu metod faqat tanani quradi.
-	public static string BuildRequestJson(string textPrompt,
+	public static string BuildRequestJson(string model, string textPrompt,
 		IReadOnlyList<(string Label, string MediaType, string Base64)> images)
 	{
-		var parts = new List<object> { new { text = textPrompt } };
-		if (images != null)
+		var content = new List<object> { new { type = "text", text = textPrompt } };
+		foreach ((string label, string mediaType, string base64) in images)
 		{
-			foreach ((string Label, string MediaType, string Base64) img in images)
-			{
-				parts.Add(new { text = "Rasm — " + img.Label });
-				parts.Add(new { inlineData = new { mimeType = img.MediaType, data = img.Base64 } });
-			}
+			content.Add(new { type = "text", text = "Rasm — " + label });
+			content.Add(new { type = "image_url", image_url = new { url = $"data:{mediaType};base64,{base64}" } });
 		}
 		var body = new
 		{
-			systemInstruction = new { parts = new[] { new { text = SystemPrompt } } },
-			contents = new[] { new { role = "user", parts = parts } },
-			generationConfig = new { maxOutputTokens = MaxTokens, temperature = 0 }
+			model,
+			messages = new object[]
+			{
+				new { role = "system", content = SystemPrompt },
+				new { role = "user", content }
+			},
+			max_tokens = MaxTokens,
+			temperature = 0
 		};
-		return JsonSerializer.Serialize(body, Json);
+		return JsonSerializer.Serialize(body);
 	}
 
-	// Gemini javobidagi candidate text qismlaridan birinchi A/B/C/D harfini ajratadi;
-	// prompt bloklangan yoki candidate yo'q bo'lsa null.
 	public static string? ParseAnswerLetter(string payload)
 	{
 		try
 		{
 			using JsonDocument doc = JsonDocument.Parse(payload);
 			JsonElement root = doc.RootElement;
-			// Prompt xavfsizlik sababli bloklangan bo'lsa — javob yo'q.
-			if (root.TryGetProperty("promptFeedback", out JsonElement pf)
-				&& pf.TryGetProperty("blockReason", out _))
+			if (root.ValueKind != JsonValueKind.Object
+				|| root.TryGetProperty("error", out _)
+				|| !root.TryGetProperty("choices", out JsonElement choices)
+				|| choices.ValueKind != JsonValueKind.Array
+				|| choices.GetArrayLength() == 0)
 			{
 				return null;
 			}
-			if (!root.TryGetProperty("candidates", out JsonElement candidates)
-				|| candidates.ValueKind != JsonValueKind.Array
-				|| candidates.GetArrayLength() == 0)
+			JsonElement choice = choices[0];
+			if (choice.ValueKind != JsonValueKind.Object
+				|| !choice.TryGetProperty("message", out JsonElement message)
+				|| message.ValueKind != JsonValueKind.Object
+				|| !message.TryGetProperty("content", out JsonElement content)
+				|| content.ValueKind != JsonValueKind.String)
 			{
 				return null;
 			}
-			StringBuilder text = new StringBuilder();
-			foreach (JsonElement cand in candidates.EnumerateArray())
-			{
-				if (cand.TryGetProperty("content", out JsonElement content)
-					&& content.TryGetProperty("parts", out JsonElement parts)
-					&& parts.ValueKind == JsonValueKind.Array)
-				{
-					foreach (JsonElement part in parts.EnumerateArray())
-					{
-						if (part.TryGetProperty("text", out JsonElement t))
-						{
-							text.Append(t.GetString());
-						}
-					}
-				}
-			}
-			Match match = Regex.Match(text.ToString(), "[ABCD]");
-			return match.Success ? match.Value : null;
+			string? answer = content.GetString()?.Trim();
+			return answer is "A" or "B" or "C" or "D" ? answer : null;
 		}
 		catch (JsonException)
 		{

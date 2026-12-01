@@ -1,4 +1,4 @@
-using System.Text;
+using System.Text.Json;
 using ChsbKiosk.Core.Assist;
 using ChsbKiosk.Core.Exam;
 
@@ -40,28 +40,36 @@ Check("prompt asks for a single letter", prompt.Contains("Javob (faqat bitta har
 var urls = AnswerFormat.CollectImageUrls(q);
 Check("collects 1 image url", urls.Count == 1 && urls[0].Url == "/media/q1.png");
 
-// 4) so'rov JSON wire-format — Gemini generateContent tanasi (camelCase saqlanishi SHART)
-string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes("ABC")); // "QUJD"
-string json = AnswerFormat.BuildRequestJson(
-    prompt,
-    new List<(string, string, string)> { ("A varianti", "image/png", b64) });
-foreach (var key in new[] { "\"systemInstruction\"", "\"contents\"", "\"role\":\"user\"",
-    "\"parts\"", "\"text\"", "\"generationConfig\"", "\"maxOutputTokens\"",
-    "\"inlineData\"", "\"mimeType\":\"image/png\"", "\"data\":\"QUJD\"" })
-{
-    Check($"json has {key}", json.Contains(key));
-}
-// Anthropic (eski) kalitlari BO'LMASLIGI kerak.
-foreach (var bad in new[] { "\"model\"", "max_tokens", "output_config", "media_type", "\"source\"" })
-{
-    Check($"json must NOT have {bad}", !json.Contains(bad));
-}
+// 4) OpenRouter chat completions request: model, message roles, text and image data URL.
+const string model = "google/gemini-3.1-flash-lite";
+Check("default model is the OpenRouter model ID", AnswerFormat.DefaultModel == model);
+string json = AnswerFormat.BuildRequestJson(model, prompt, new[] { ("A varianti", "image/png", "QUJD") });
+using var request = JsonDocument.Parse(json);
+var body = request.RootElement;
+var messages = body.GetProperty("messages");
+Check("request has model and token limit", body.GetProperty("model").GetString() == model
+    && body.GetProperty("max_tokens").GetInt32() == AnswerFormat.MaxTokens);
+Check("system prompt is a system message", messages[0].GetProperty("role").GetString() == "system"
+    && messages[0].GetProperty("content").GetString() == AnswerFormat.SystemPrompt);
+var parts = messages[1].GetProperty("content");
+Check("user message has question text", messages[1].GetProperty("role").GetString() == "user"
+    && parts[0].GetProperty("type").GetString() == "text" && parts[0].GetProperty("text").GetString() == prompt);
+Check("user message has image label and data URL", parts.GetArrayLength() == 3
+    && parts[1].GetProperty("type").GetString() == "text"
+    && parts[1].GetProperty("text").GetString() == "Rasm — A varianti"
+    && parts[2].GetProperty("type").GetString() == "image_url"
+    && parts[2].GetProperty("image_url").GetProperty("url").GetString() == "data:image/png;base64,QUJD");
+using var textOnly = JsonDocument.Parse(AnswerFormat.BuildRequestJson(model, prompt, Array.Empty<(string, string, string)>()));
+Check("text-only request has one content block", textOnly.RootElement.GetProperty("messages")[1]
+    .GetProperty("content").GetArrayLength() == 1);
 
-// 5) javob harfini ajratish — Gemini candidate shakli
-string sample = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"B\"}],\"role\":\"model\"},\"finishReason\":\"STOP\"}]}";
-Check("parses 'B'", AnswerFormat.ParseAnswerLetter(sample) == "B");
-Check("blocked prompt -> null", AnswerFormat.ParseAnswerLetter("{\"promptFeedback\":{\"blockReason\":\"SAFETY\"},\"candidates\":[]}") == null);
-Check("no candidates -> null", AnswerFormat.ParseAnswerLetter("{\"candidates\":[]}") == null);
+// 5) Only a single answer letter should show a hint.
+Check("parses 'B'", AnswerFormat.ParseAnswerLetter("""{"choices":[{"message":{"content":" B "}}]}""") == "B");
+Check("error -> null", AnswerFormat.ParseAnswerLetter("""{"error":{"code":429,"message":"Rate limited"}}""") == null);
+Check("no choices -> null", AnswerFormat.ParseAnswerLetter("""{"choices":[]}""") == null);
+Check("null content -> null", AnswerFormat.ParseAnswerLetter("""{"choices":[{"message":{"content":null}}]}""") == null);
+Check("prose -> null", AnswerFormat.ParseAnswerLetter("""{"choices":[{"message":{"content":"Because the answer is C."}}]}""") == null);
+Check("malformed choice -> null", AnswerFormat.ParseAnswerLetter("""{"choices":[null]}""") == null);
 Check("garbage -> null", AnswerFormat.ParseAnswerLetter("not json") == null);
 
 Console.WriteLine(failed == 0 ? "\nALL PASS" : $"\n{failed} FAILED");

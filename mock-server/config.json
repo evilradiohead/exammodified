@@ -3,6 +3,6 @@
   "allowInsecureHttp": true,
   "cameraPolicy": "never",
   "autoUpdate": false,
-  "aiApiKey": "AQ.Ab8RN6KZh5DvdT2cciVHmWuvVwI2l8bYMPnjRuBDAzSHYDyo_w",
-  "aiModel": "gemini-2.0-flash"
+  "aiApiKey": "",
+  "aiModel": "google/gemini-3.1-flash-lite"
 }

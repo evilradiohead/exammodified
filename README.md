@@ -105,10 +105,9 @@ What `PRACTICE` changes:
   that can be minimized/closed/alt-tabbed (see `App.cs`, `MainWindow.cs`, `#if !PRACTICE`).
   Students can research freely and use other apps.
 - **Hidden AI answer hint** — the screen is identical to the exam. Pressing `[` while a
-  question is shown silently asks **Google Gemini** for the best answer; when it replies (~1–2s)
+  question is shown asks the configured **OpenRouter** model for the best answer; when it replies,
   that option's text just turns **bold**. No card, no label, no icon. Press `[` again to **hide**
-  it (toggle). Nothing of this is sent to your server. Gemini's API has a **free tier** (no card
-  required), which is why it's used here.
+  it (toggle). The hint request sends question content to OpenRouter and its model provider.
 - **Monitoring kept on (watch, don't block)** — unlike the lockdown, the *observing* parts stay:
   - **Heartbeat** runs as normal (app-alive telemetry).
   - **Camera proctoring + snapshots + incident/violation reports** are enabled via
@@ -123,25 +122,24 @@ What `PRACTICE` changes:
 Config — the cloud build already drops a ready `config.json` **inside the practice download**, so
 you just open it and fill one field (locally you'd copy `config.practice.json` → `config.json` next
 to the exe):
-- `aiApiKey` — a **Google Gemini API key**, free from [aistudio.google.com](https://aistudio.google.com)
-  (no credit card). Create key → paste it here. It's a shared institution key; anyone with the exe +
-  config can read it, so rotate it if it leaks (just make a new one in AI Studio).
-- `aiModel` — defaults to `gemini-2.0-flash` (free tier, fine for picking one of four options).
-  Other free `gemini-*-flash` models work too; set the id here.
+- `aiApiKey` — create an [OpenRouter API key](https://openrouter.ai/keys) and paste it into your
+  local config. Anyone with access to that file can read the key; don't commit it.
+- `aiModel` — defaults to `google/gemini-3.1-flash-lite`. When switching models, use the full
+  OpenRouter model ID and choose one that accepts images if your questions contain them.
 - `cameraPolicy` — `"auto"` keeps camera monitoring on; set `"never"` to turn it off.
 
 Honest limits:
-- The free tier is **rate-limited** (a few requests/minute). Fine for a handful of students;
-  heavy simultaneous use may briefly 429 (the hint just won't appear — press `[` again).
+- Model calls may incur charges and are subject to provider rate limits. An HTTP 429 means you
+  should wait before retrying.
 - The bold = **the AI's pick**, not a verified answer key (your server never sends the real
   answer). Usually right; can be wrong on tricky questions.
 - **Images are supported**: any `<img>` in the question or options is downloaded through the
-  app's authenticated client (same-origin only, ≤6 MB each, ≤8 images) and sent to Claude's
-  vision model alongside the text. If an image can't be fetched, it's skipped and the text still
+  app's authenticated client (same-origin only, ≤6 MB each, ≤8 images) and sent to OpenRouter
+  alongside the text. If an image can't be fetched, it's skipped and the text still
   goes through. Data-URI images are ignored (the text path still runs).
 
 Where the code lives:
-- `CHSBPlus/ChsbKiosk.Assist/AnswerAssistant.cs` — the Gemini call + answer parsing (`#if PRACTICE`).
+- `CHSBPlus/ChsbKiosk.Assist/AnswerAssistant.cs` — the OpenRouter call + answer parsing (`#if PRACTICE`).
 - `CHSBPlus/ChsbKiosk.Rendering/QuestionRenderer.cs` — `[`→`assist`→`Reveal` wiring (`#if PRACTICE`).
 - `CHSBPlus/question.html` — the `[` key, the `reveal` message, and the bold style.
 - `CHSBPlus/ChsbKiosk/KioskConfig.cs` — `AiApiKey` / `AiModel` (`#if PRACTICE`).
@@ -167,7 +165,7 @@ Then on github.com → the repo → **Actions** → the latest run → **Artifac
 - `CHSBPlus-practice` — the practice app (lockdown off, hidden `[` AI hint).
 
 Every push rebuilds both. The `CHSBPlus-practice` artifact already contains `config.json` next to
-`CHSBPlus.exe` — just open it and paste your Gemini key into `aiApiKey` on the practice PCs. (The
+`CHSBPlus.exe` — just open it and paste your OpenRouter key into `aiApiKey` on the practice PCs. (The
 app runs without a key; the `[` hint simply stays off until one is set.)
 
 **WebView2 runtime:** each artifact also contains `MicrosoftEdgeWebView2Setup.exe` (the evergreen
@@ -186,9 +184,8 @@ every push:
 ```
 dotnet run --project tests/AnswerFormat.Tests/AnswerFormat.Tests.csproj -c Release
 ```
-It guards the wire format (that the Gemini request keeps the right keys like `systemInstruction` /
-`inlineData` / `maxOutputTokens` and drops the old Anthropic ones), the multimodal body shape, and
-blocked/parse handling.
+It checks the OpenRouter chat completions wire format, text and image message blocks, and
+answer parsing for valid, missing, and malformed responses.
 
 ## How it was recovered (reproducible)
 
